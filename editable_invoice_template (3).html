@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Editable Tax Invoice</title>
+<style>
+  :root{
+    --ink:#1b2430;
+    --muted:#64748b;
+    --paper:#ffffff;
+    --indigo:#1d3557;
+    --teal:#e57373;
+    --mist:#f1f5f9;
+    --border:#cbd5e1;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:#e9edf2;font-family:Arial,Helvetica,sans-serif;color:var(--ink);}
+
+  /* ---------- Toolbar (screen only) ---------- */
+  .toolbar{
+    position:sticky;top:0;z-index:50;
+    background:var(--indigo);color:#fff;
+    padding:10px 18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    font-size:13px;
+  }
+  .toolbar b{font-size:14px;letter-spacing:.3px;margin-right:auto;}
+  .toolbar button{
+    background:var(--teal);color:#fff;border:none;border-radius:6px;
+    padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;
+  }
+  .toolbar button.secondary{background:#3a5a85;}
+  .toolbar button:hover{filter:brightness(1.08);}
+  .toolbar .hint{color:#cdd9ea;font-size:12px;}
+
+  /* ---------- Page ---------- */
+  .page-shadow{display:flex;justify-content:center;padding:24px 10px 60px;}
+  .invoice{
+    width:800px;max-width:100%;background:var(--paper);
+    position:relative;padding:26px 30px 22px 34px;
+    box-shadow:0 4px 18px rgba(0,0,0,.18);
+    border:1px solid var(--border);
+  }
+  .invoice::before{
+    content:"";position:absolute;left:0;top:0;bottom:0;width:8px;
+    background:linear-gradient(180deg,var(--indigo),var(--teal));
+  }
+
+  [contenteditable="true"]{outline:none;border-radius:3px;}
+  [contenteditable="true"]:hover, .editable-input:hover{background:#fffbe6;}
+  [contenteditable="true"]:focus, .editable-input:focus{background:#fff7d6;outline:1px dashed #c9a200;}
+
+  /* ---------- Header ---------- */
+  .head-row{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;}
+  .brand{display:flex;gap:12px;align-items:flex-start;}
+  .logo-box{
+    width:58px;height:58px;border-radius:10px;flex:none;
+    background:linear-gradient(135deg,var(--indigo),var(--teal));
+    color:#fff;display:flex;align-items:center;justify-content:center;
+    font-weight:700;font-size:20px;letter-spacing:.5px;
+  }
+  .brand-text .company-name{font-size:19px;font-weight:700;letter-spacing:.3px;color:var(--indigo);}
+  .brand-text .company-line{font-size:11.5px;color:var(--muted);line-height:1.5;margin-top:2px;max-width:330px;}
+  .brand-text .gstin{font-size:11.5px;font-weight:700;margin-top:4px;}
+
+  .doc-title{
+    text-align:center;font-size:15px;font-weight:700;letter-spacing:2px;
+    color:var(--indigo);border-top:2px solid var(--indigo);border-bottom:2px solid var(--indigo);
+    padding:5px 0;margin:14px 0 10px;
+  }
+
+  .contact-block{text-align:right;font-size:11.5px;color:var(--muted);min-width:200px;}
+  .contact-block .row{margin-bottom:2px;}
+  .contact-block b{color:var(--ink);}
+
+  .logo-upload-wrap{margin-bottom:6px;}
+  .upload-btn{
+    display:inline-block;border:1px dashed var(--teal);color:var(--teal);background:var(--mist);
+    padding:4px 10px;border-radius:5px;font-size:11px;font-weight:700;cursor:pointer;
+  }
+  .upload-btn:hover{background:#fbe3e3;}
+
+  /* ---------- Meta strip ---------- */
+  .meta-strip{display:flex;justify-content:space-between;font-size:12px;border-bottom:1px solid var(--border);padding:6px 0;margin-bottom:10px;}
+  .meta-strip span.lbl{color:var(--muted);}
+
+  /* ---------- Two column address ---------- */
+  .two-col{display:flex;gap:18px;margin-bottom:10px;}
+  .col-box{flex:1;font-size:11.5px;line-height:1.55;}
+  .col-box h4{margin:0 0 4px;font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--teal);border-bottom:1px solid var(--mist);padding-bottom:3px;}
+  .col-box .name{font-weight:700;font-size:12.5px;}
+
+  .small-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;font-size:11.5px;margin:8px 0 12px;}
+  .small-grid span.lbl{color:var(--muted);}
+
+  .status-bar{
+    background:var(--indigo);color:#fff;font-size:12px;font-weight:700;
+    display:flex;justify-content:space-between;padding:6px 10px;border-radius:4px;margin-bottom:10px;
+  }
+  .status-bar .right-tag{background:var(--teal);padding:2px 10px;border-radius:3px;letter-spacing:.5px;}
+
+  /* ---------- Items table ---------- */
+  table{width:100%;border-collapse:collapse;font-size:11px;}
+  .items thead th{
+    background:var(--mist);border:1px solid var(--border);padding:6px 4px;
+    font-size:10.5px;text-transform:uppercase;letter-spacing:.3px;color:var(--indigo);
+  }
+  .items tbody td{border:1px solid var(--border);padding:5px 4px;vertical-align:top;}
+  .items tfoot td{border:1px solid var(--border);padding:6px 4px;font-weight:700;background:var(--mist);}
+
+  .editable-input{
+    width:100%;border:none;background:transparent;font-family:inherit;font-size:11px;color:var(--ink);
+    padding:1px 2px;
+  }
+  .editable-input.num{text-align:right;font-family:'Courier New',monospace;}
+  .editable-input.center{text-align:center;}
+  textarea.editable-input{resize:none;height:34px;line-height:1.3;}
+
+  .del-btn{
+    background:#fff0f0;border:1px solid #f1b3b3;color:#c0392b;border-radius:4px;
+    width:20px;height:20px;font-size:12px;line-height:1;cursor:pointer;
+  }
+  .add-row-wrap{padding:8px 0;}
+  .add-row-wrap button{
+    background:var(--mist);border:1px dashed var(--teal);color:var(--teal);
+    font-weight:700;font-size:12px;padding:6px 14px;border-radius:5px;cursor:pointer;
+  }
+
+  /* ---------- Tax summary ---------- */
+  .supply-toggle{font-size:11.5px;margin:14px 0 6px;display:flex;gap:16px;align-items:center;}
+  .supply-toggle label{cursor:pointer;}
+  .tax-title{font-size:11px;font-weight:700;text-align:center;background:var(--mist);padding:4px;border:1px solid var(--border);color:var(--indigo);}
+  .tax-summary th{background:var(--mist);border:1px solid var(--border);padding:4px;font-size:10px;text-transform:uppercase;color:var(--indigo);}
+  .tax-summary td{border:1px solid var(--border);padding:4px;font-size:11px;text-align:right;font-family:'Courier New',monospace;}
+  .tax-summary td.hsn{text-align:center;font-family:inherit;}
+  .tax-summary tfoot td{font-weight:700;background:var(--mist);font-family:inherit;}
+
+  .grand-row{display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;border:1px solid var(--border);padding:6px 10px;margin-top:8px;background:var(--mist);}
+  .words-row{font-size:11.5px;font-weight:700;border:1px solid var(--border);border-top:none;padding:6px 10px;}
+
+  .thanks-bar{background:var(--indigo);color:#fff;text-align:center;font-weight:700;font-size:12px;letter-spacing:.4px;padding:6px;margin:14px 0 16px;}
+
+  .sign-row{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:16px;}
+  .sign-box{font-size:11.5px;text-align:right;}
+  .sign-line{width:170px;border-top:1px solid var(--ink);margin:34px 0 4px auto;}
+
+  .foot-strip{font-size:10px;color:var(--muted);border-top:1px solid var(--border);padding-top:6px;line-height:1.6;}
+  .foot-strip b{color:var(--ink);}
+  .foot-strip .pageno{float:right;}
+
+  /* ---------- Print rules ---------- */
+  @media print{
+    body{background:#fff;}
+    .toolbar, .del-btn, .add-row-wrap, .logo-upload-wrap{display:none !important;}
+    .page-shadow{padding:0;}
+    .invoice{box-shadow:none;border:none;width:100%;padding:14px 22px 14px 26px;}
+    [contenteditable="true"]:hover, .editable-input:hover{background:transparent;}
+    @page{size:A4;margin:10mm;}
+  }
+</style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <b>Editable Tax Invoice</b>
+    <span class="hint">Click any text or number to edit it directly.</span>
+    <button class="secondary" onclick="addRow()">+ Add Item Row</button>
+    <button onclick="window.print()">⬇ Download / Print PDF</button>
+  </div>
+
+  <div class="page-shadow">
+  <div class="invoice" id="invoiceRoot">
+
+    <!-- HEADER -->
+    <div class="head-row">
+      <div class="brand">
+        <div class="brand-text">
+          <div class="company-name" contenteditable="true">Your Company Name</div>
+          <div class="company-line" contenteditable="true">123 Business Street, Your City, State, PIN 000000<br>State Code: 00</div>
+          <div class="gstin" contenteditable="true">GSTIN: 00AAAAA0000A0Z0</div>
+        </div>
+      </div>
+      <div class="contact-block">
+        <img id="logoPreview" src="" alt="Logo" style="display:none;max-width:130px;max-height:65px;margin-bottom:4px;">
+        <div class="logo-upload-wrap">
+          <label class="upload-btn">Upload Logo
+            <input type="file" id="logoInput" accept="image/*" onchange="handleLogoUpload(event)" style="display:none;">
+          </label>
+        </div>
+        <div class="row">Customer Support: <b contenteditable="true">+91 00000 00000</b></div>
+        <div class="row">Email: <b contenteditable="true">support@yourcompany.com</b></div>
+        <div class="row">Website: <b contenteditable="true">www.yourcompany.com</b></div>
+      </div>
+    </div>
+
+    <div class="doc-title" contenteditable="true">TAX INVOICE</div>
+
+    <div class="meta-strip">
+      <div><span class="lbl">Invoice No: </span><b contenteditable="true">INV-2026-0001</b></div>
+      <div><span class="lbl">Dated: </span><b contenteditable="true">16-06-2026</b></div>
+    </div>
+
+    <div class="two-col">
+      <div class="col-box">
+        <h4>Seller / Billed By</h4>
+        <div class="name" contenteditable="true">Your Company Name</div>
+        <div contenteditable="true">123 Business Street,<br>Your City, State, PIN 000000</div>
+      </div>
+      <div class="col-box">
+        <h4>Recipient / Billed To</h4>
+        <div class="name" contenteditable="true">Customer Name</div>
+        <div contenteditable="true">Address line 1,<br>Address line 2, City, State, PIN 000000</div>
+      </div>
+    </div>
+
+    <div class="small-grid">
+      <div><span class="lbl">Mobile: </span><b contenteditable="true">9800000000</b></div>
+      <div><span class="lbl">Customer GSTIN: </span><b contenteditable="true">UNREGISTERED</b></div>
+      <div><span class="lbl">Order No: </span><b contenteditable="true">ORD0000001</b></div>
+      <div><span class="lbl">Place of Supply: </span><b contenteditable="true">Same as billing state</b></div>
+    </div>
+
+    <div class="status-bar">
+      <div contenteditable="true">PAYMENT MODE</div>
+      <div class="right-tag" contenteditable="true">PRE-PAID</div>
+    </div>
+
+    <!-- ITEMS TABLE -->
+    <table class="items">
+      <thead>
+        <tr>
+          <th style="width:9%">SKU</th>
+          <th style="width:23%">Item Details</th>
+          <th style="width:7%">HSN</th>
+          <th style="width:5%">Qty</th>
+          <th style="width:9%">Unit Price</th>
+          <th style="width:8%">Discount</th>
+          <th style="width:9%">Net Price</th>
+          <th style="width:6%">GST %</th>
+          <th style="width:9%">Tax Amt</th>
+          <th style="width:9%">Total</th>
+          <th style="width:3%"></th>
+        </tr>
+      </thead>
+      <tbody id="itemsBody">
+        <tr class="item-row">
+          <td><input class="editable-input center" value="LAP-001"></td>
+          <td><textarea class="editable-input">15.6" Laptop, Core i5, 16GB RAM, 512GB SSD
+S/N: ABCD1234XYZ</textarea></td>
+          <td><input class="editable-input center" value="8471"></td>
+          <td><input class="editable-input num qty" type="number" value="1" oninput="recalcAll()"></td>
+          <td><input class="editable-input num price" type="number" value="55000" oninput="recalcAll()"></td>
+          <td><input class="editable-input num discount" type="number" value="0" oninput="recalcAll()"></td>
+          <td><input class="editable-input num netprice" type="number" value="0" readonly></td>
+          <td><input class="editable-input num center gst" type="number" value="18" oninput="recalcAll()"></td>
+          <td><input class="editable-input num taxamt" type="number" value="0" readonly></td>
+          <td><input class="editable-input num total" type="number" value="0" readonly></td>
+          <td><button class="del-btn" onclick="delRow(this)">×</button></td>
+        </tr>
+        <tr class="item-row">
+          <td><input class="editable-input center" value="SVC-002"></td>
+          <td><textarea class="editable-input">Onsite Setup &amp; Installation Service</textarea></td>
+          <td><input class="editable-input center" value="9987"></td>
+          <td><input class="editable-input num qty" type="number" value="1" oninput="recalcAll()"></td>
+          <td><input class="editable-input num price" type="number" value="500" oninput="recalcAll()"></td>
+          <td><input class="editable-input num discount" type="number" value="0" oninput="recalcAll()"></td>
+          <td><input class="editable-input num netprice" type="number" value="0" readonly></td>
+          <td><input class="editable-input num center gst" type="number" value="18" oninput="recalcAll()"></td>
+          <td><input class="editable-input num taxamt" type="number" value="0" readonly></td>
+          <td><input class="editable-input num total" type="number" value="0" readonly></td>
+          <td><button class="del-btn" onclick="delRow(this)">×</button></td>
+        </tr>
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="3">Total</td>
+          <td id="ftQty" class="num" style="text-align:right;font-family:'Courier New',monospace;">0</td>
+          <td></td><td></td>
+          <td id="ftNet" class="num" style="text-align:right;font-family:'Courier New',monospace;">0.00</td>
+          <td></td>
+          <td id="ftTax" class="num" style="text-align:right;font-family:'Courier New',monospace;">0.00</td>
+          <td id="ftTotal" class="num" style="text-align:right;font-family:'Courier New',monospace;">0.00</td>
+          <td></td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <div class="add-row-wrap"><button onclick="addRow()">+ Add Item Row</button></div>
+
+    <div class="supply-toggle">
+      <b>Supply type:</b>
+      <label><input type="radio" name="supply" value="intra" checked onchange="recalcAll()"> Intra-state (CGST + SGST)</label>
+      <label><input type="radio" name="supply" value="inter" onchange="recalcAll()"> Inter-state (IGST)</label>
+    </div>
+
+    <div class="tax-title">TAX SUMMARY</div>
+    <table class="tax-summary">
+      <thead>
+        <tr>
+          <th rowspan="2">HSN</th>
+          <th colspan="2">CGST</th>
+          <th colspan="2">SGST/UTGST</th>
+          <th colspan="2">IGST</th>
+          <th rowspan="2">Total Tax</th>
+        </tr>
+        <tr>
+          <th>Rate %</th><th>Amount</th>
+          <th>Rate %</th><th>Amount</th>
+          <th>Rate %</th><th>Amount</th>
+        </tr>
+      </thead>
+      <tbody id="taxSummaryBody"></tbody>
+      <tfoot>
+        <tr>
+          <td colspan="7" style="text-align:left;">Total Tax Amount</td>
+          <td id="taxFooterTotal">0.00</td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <div class="grand-row">
+      <span>Total Invoice Value</span>
+      <span id="grandTotal">₹ 0.00</span>
+    </div>
+    <div class="words-row">
+      Amount in Words: <span id="amountWords" contenteditable="true">Zero Rupees Only</span>
+    </div>
+
+    <div class="thanks-bar" contenteditable="true">Thank you for shopping with us!</div>
+
+    <div class="sign-row">
+      <div style="font-size:11px;color:var(--muted);max-width:320px;" contenteditable="true">
+        Terms: Goods once sold are subject to the return/refund policy stated on our website.
+      </div>
+      <div class="sign-box">
+        <div contenteditable="true">For Your Company Name</div>
+        <div class="sign-line"></div>
+        <div contenteditable="true">Authorised Signatory</div>
+      </div>
+    </div>
+
+    <div class="foot-strip">
+      <div><b>Registered Office:</b> <span contenteditable="true">Your Company Registered Address, City, State, PIN</span></div>
+      <div><b>CIN:</b> <span contenteditable="true">U00000XX0000XXX000000</span> &nbsp;|&nbsp; <b>Website:</b> <span contenteditable="true">www.yourcompany.com</span>
+        <span class="pageno">Page 1 of 1</span>
+      </div>
+    </div>
+
+  </div>
+  </div>
+
+<script>
+function handleLogoUpload(event){
+  const file = event.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e){
+    const img = document.getElementById('logoPreview');
+    img.src = e.target.result;
+    img.style.display = 'inline-block';
+  };
+  reader.readAsDataURL(file);
+}
+
+function fmt(n){
+  n = isFinite(n) ? n : 0;
+  return n.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+
+function numberToWords(num){
+  num = Math.floor(num);
+  if(num === 0) return 'Zero';
+  const a = ['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
+  const b = ['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+  function two(n){ return n<20 ? a[n] : b[Math.floor(n/10)] + (n%10 ? ' '+a[n%10] : ''); }
+  function three(n){
+    let s='';
+    if(n>=100){ s += a[Math.floor(n/100)] + ' Hundred'; n%=100; if(n) s+=' and '; }
+    s += two(n);
+    return s.trim();
+  }
+  let crore = Math.floor(num/10000000); num%=10000000;
+  let lakh = Math.floor(num/100000); num%=100000;
+  let thousand = Math.floor(num/1000); num%=1000;
+  let rest = num;
+  let parts=[];
+  if(crore) parts.push(three(crore)+' Crore');
+  if(lakh) parts.push(three(lakh)+' Lakh');
+  if(thousand) parts.push(three(thousand)+' Thousand');
+  if(rest) parts.push(three(rest));
+  return parts.join(' ');
+}
+
+function rowTemplate(){
+  const tr = document.createElement('tr');
+  tr.className = 'item-row';
+  tr.innerHTML = `
+    <td><input class="editable-input center" value=""></td>
+    <td><textarea class="editable-input"></textarea></td>
+    <td><input class="editable-input center" value=""></td>
+    <td><input class="editable-input num qty" type="number" value="1" oninput="recalcAll()"></td>
+    <td><input class="editable-input num price" type="number" value="0" oninput="recalcAll()"></td>
+    <td><input class="editable-input num discount" type="number" value="0" oninput="recalcAll()"></td>
+    <td><input class="editable-input num netprice" type="number" value="0" readonly></td>
+    <td><input class="editable-input num center gst" type="number" value="18" oninput="recalcAll()"></td>
+    <td><input class="editable-input num taxamt" type="number" value="0" readonly></td>
+    <td><input class="editable-input num total" type="number" value="0" readonly></td>
+    <td><button class="del-btn" onclick="delRow(this)">×</button></td>
+  `;
+  return tr;
+}
+
+function addRow(){
+  document.getElementById('itemsBody').appendChild(rowTemplate());
+  recalcAll();
+}
+function delRow(btn){
+  const rows = document.querySelectorAll('.item-row');
+  if(rows.length <= 1){ alert('At least one item row is required.'); return; }
+  btn.closest('tr').remove();
+  recalcAll();
+}
+
+function recalcAll(){
+  const rows = document.querySelectorAll('.item-row');
+  const supply = document.querySelector('input[name="supply"]:checked').value;
+  let sumQty=0, sumNet=0, sumTax=0, sumTotal=0;
+  const hsnMap = {};
+
+  rows.forEach(row=>{
+    const qty = parseFloat(row.querySelector('.qty').value)||0;
+    const price = parseFloat(row.querySelector('.price').value)||0;
+    const discount = parseFloat(row.querySelector('.discount').value)||0;
+    const gst = parseFloat(row.querySelector('.gst').value)||0;
+    const hsn = row.querySelectorAll('td')[2].querySelector('input').value || '—';
+
+    const net = Math.max((qty*price)-discount, 0);
+    const tax = net * gst/100;
+    const total = net + tax;
+
+    row.querySelector('.netprice').value = net.toFixed(2);
+    row.querySelector('.taxamt').value = tax.toFixed(2);
+    row.querySelector('.total').value = total.toFixed(2);
+
+    sumQty += qty; sumNet += net; sumTax += tax; sumTotal += total;
+
+    if(!hsnMap[hsn]) hsnMap[hsn] = {net:0, tax:0, gst:gst};
+    hsnMap[hsn].net += net;
+    hsnMap[hsn].tax += tax;
+    hsnMap[hsn].gst = gst;
+  });
+
+  document.getElementById('ftQty').textContent = sumQty;
+  document.getElementById('ftNet').textContent = fmt(sumNet);
+  document.getElementById('ftTax').textContent = fmt(sumTax);
+  document.getElementById('ftTotal').textContent = fmt(sumTotal);
+
+  const tbody = document.getElementById('taxSummaryBody');
+  tbody.innerHTML='';
+  Object.keys(hsnMap).forEach(hsn=>{
+    const d = hsnMap[hsn];
+    const tr = document.createElement('tr');
+    if(supply === 'intra'){
+      const half = d.gst/2;
+      tr.innerHTML = `<td class="hsn">${hsn}</td>
+        <td>${half.toFixed(2)}</td><td>${(d.tax/2).toFixed(2)}</td>
+        <td>${half.toFixed(2)}</td><td>${(d.tax/2).toFixed(2)}</td>
+        <td>0.00</td><td>0.00</td>
+        <td>${d.tax.toFixed(2)}</td>`;
+    } else {
+      tr.innerHTML = `<td class="hsn">${hsn}</td>
+        <td>0.00</td><td>0.00</td>
+        <td>0.00</td><td>0.00</td>
+        <td>${d.gst.toFixed(2)}</td><td>${d.tax.toFixed(2)}</td>
+        <td>${d.tax.toFixed(2)}</td>`;
+    }
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById('taxFooterTotal').textContent = fmt(sumTax);
+  document.getElementById('grandTotal').textContent = '₹ ' + fmt(sumTotal);
+  document.getElementById('amountWords').textContent = numberToWords(sumTotal) + ' Rupees Only';
+}
+
+recalcAll();
+</script>
+
+</body>
+</html>
